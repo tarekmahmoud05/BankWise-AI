@@ -155,21 +155,21 @@ venv\Scripts\activate            # Windows
 python -m pip install -r requirements.txt
 ```
 
-`requirements.txt` leaves the LLM SDKs optional. Install the one you need:
+`requirements.txt` already includes the `openai` package: it is used for both Gemini and OpenAI (Gemini is called
+through Google's OpenAI-compatible endpoint). Claude needs one extra package:
 
 ```bash
-python -m pip install anthropic   # for LLM_PROVIDER=anthropic (Claude)
-python -m pip install openai      # for LLM_PROVIDER=openai AND for gemini (Gemini is called through the OpenAI SDK)
+python -m pip install anthropic   # only for LLM_PROVIDER=anthropic (Claude)
 ```
 
 **4. Add your API key.** Create a file named `.env` in the repository root (next to `requirements.txt`).
 
 ```env
-# Option A: Google Gemini
+# Option A: Google Gemini (the default provider)
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=your_key_here
 
-# Option B: Anthropic Claude (the default provider)
+# Option B: Anthropic Claude
 # ANTHROPIC_API_KEY=your_key_here
 
 # Option C: OpenAI
@@ -215,6 +215,7 @@ The interactive docs are at `http://localhost:8000/docs`.
 | `POST` | `/chat` | Send a message and get the reply, sources and diagnostics |
 | `POST` | `/reset` | Clear one session's memory |
 | `GET` | `/health` | Liveness check |
+| `GET` | `/` | Redirects to `/docs` (the interactive API docs) |
 
 ```bash
 curl -X POST http://localhost:8000/chat \
@@ -225,8 +226,10 @@ curl -X POST http://localhost:8000/chat \
 ```jsonc
 {
   "reply": "...",            // full text to show: body + sources + disclaimer
-  "answer": "...",           // body only
+  "answer": "...",           // body only (no sources, no disclaimer)
   "sources": [{ "ref": "S1", "id": "CON-001", "source_document": "...", "date": "...", "label": "..." }],
+  "suggestions": ["..."],    // up to 3 related questions, in the language the customer is using
+  "disclaimers": ["..."],    // the bank's disclaimer for eligibility results, [] otherwise. Show it if you render `answer`
   "abstained": false,        // true when the assistant had no reliable answer
   "reason": "",              // "", no_knowledge, empty_input, llm_error, loop_limit
   "tools_used": ["search_faq"],
@@ -235,6 +238,9 @@ curl -X POST http://localhost:8000/chat \
 ```
 
 `session_id` (1 to 64 characters) identifies a conversation. Sessions are stored in memory only.
+
+A browser front end on another address (for example Vite on port 5173) is allowed through CORS. The allowed
+addresses are set with `CORS_ORIGINS` (see Configuration).
 
 ### Live smoke test
 
@@ -259,6 +265,7 @@ Everything is configured through environment variables (usually in `.env`). Defa
 | `LLM_MAX_TOKENS` | `900` | Maximum tokens per LLM reply |
 | `LLM_TEMPERATURE` | provider default | Optional sampling temperature. The provider default is used when unset |
 | `LLM_TIMEOUT_S` | `30` | LLM request timeout in seconds |
+| `CORS_ORIGINS` | `localhost` / `127.0.0.1` on ports `5173` and `3000` | Browser origins allowed to call the REST API (comma separated, or `*`). Set it to the front end's address when you deploy |
 | `BANKWISE_TOP_K` | `4` | FAQ chunks returned per search |
 | `BANKWISE_MIN_SCORE` | `0.50` | Minimum cosine similarity. Below it the assistant says it does not know |
 | `BANKWISE_CHROMA_DIR` | `embedding/chroma_db` | Location of the vector index |
@@ -335,8 +342,10 @@ The unit tests use fake LLMs and fake retrieval, so they run in seconds and cost
 
 | Symptom | Cause and fix |
 |---|---|
-| `ANTHROPIC_API_KEY is not set` | The default provider is Anthropic. Set `LLM_PROVIDER` (`gemini` or `openai`) in `.env`, or pass `--provider`. The file must be named exactly `.env` and be in the repository root (next to `requirements.txt`). |
-| `ModuleNotFoundError: No module named 'openai'` | Gemini and OpenAI are both called through the `openai` package. Install it with `python -m pip install openai`. |
+| `GEMINI_API_KEY is not set` (or `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) | The default provider is Gemini, so put `GEMINI_API_KEY` in `.env`. For another provider set `LLM_PROVIDER` in `.env` or pass `--provider`. The file must be named exactly `.env` and be in the repository root (next to `requirements.txt`). |
+| `ModuleNotFoundError: No module named 'openai'` | Gemini and OpenAI are both called through the `openai` package, which is in `requirements.txt`. Run `python -m pip install -r requirements.txt` again. |
+| `ModuleNotFoundError: No module named 'anthropic'` | Only needed for `LLM_PROVIDER=anthropic`. Install it with `python -m pip install anthropic`. |
+| The browser blocks requests to the API (CORS error) | Add the front end's address to `CORS_ORIGINS` in `.env`, for example `CORS_ORIGINS=http://localhost:5173`. |
 | First start is very slow | The `BAAI/bge-m3` embedding model (about 2 GB) is being downloaded. It is cached for later runs. |
 
 ## Known limitations

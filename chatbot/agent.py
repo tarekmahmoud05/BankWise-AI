@@ -68,6 +68,8 @@ class AgentReply:
     input_tokens: int = 0
     output_tokens: int = 0
     suggestions: list = field(default_factory=list)
+    disclaimers: list = field(default_factory=list)   # the bank disclaimer(s), also appended to `text`
+
 
 class BankWiseAgent:
     def __init__(self, llm: LLMClient, retriever: Optional[Retriever] = None):
@@ -178,7 +180,9 @@ class BankWiseAgent:
         if runner.disclaimers:
             parts.append("\n".join(runner.disclaimers))
         return AgentReply("\n\n".join(parts), answer=body, sources=sources,
-                          suggestions=self._suggestions(runner, cited))
+                          suggestions=self._suggestions(runner, cited),
+                          disclaimers=list(runner.disclaimers))
+
     @staticmethod
     def _suggestions(runner: ToolRunner, cited: list, limit: int = 3) -> list:
         """أسئلة الـ FAQ اللي اتجابت في البحث بس ماتستخدمتش في الإجابة."""

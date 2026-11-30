@@ -2,37 +2,30 @@
 # Python 3.10 or newer. Versions are intentionally not pinned yet:
 # once everything works, run `pip freeze > requirements.lock` and commit it.
 #
-# ---------- Data and rules (module 1) ----------
-pyyaml              
-pydantic            
-pandas              
-numpy
-faker               # synthetic customers
+# ---------- Knowledge base and RAG ----------
+chromadb
+sentence-transformers
+# langchain-text-splitters
 
-# ---------- RAG (module 2) ----------
-chromadb            
-sentence-transformers   
-# langchain-text-splitters   
-
-# ---------- Agent and tools (module 3) ----------
-# Install ONLY the SDK of the LLM provider you choose:
-google-genai        # Gemini
-# anthropic         # Claude
-# openai            # OpenAI
+# ---------- Agent and tools ----------
+# Gemini AND OpenAI are both called through the `openai` SDK (Gemini through Google's OpenAI-compatible
+# endpoint), so `openai` is REQUIRED. `anthropic` is only needed if you set LLM_PROVIDER=anthropic.
+openai
+# anthropic         # Claude (optional)
 python-dotenv       # load API keys from .env
 
-# ---------- Backend (module 4) ----------
+# ---------- Backend ----------
 fastapi
 uvicorn[standard]
-slowapi             
-pydantic-settings   
-httpx               
+pydantic
+httpx               # used by FastAPI's TestClient in the tests
 
-# ---------- Frontend and dashboard (module 5) ----------
+# ---------- Demo UI ----------
 streamlit
-plotly              
+
+# ---------- Data scripts ----------
+requests            # data/api_data/check_loan_rates.py
 
 # ---------- Testing and code quality (everyone) ----------
 pytest
 ruff
-

@@ -29,7 +29,7 @@ TOP_K = int(os.getenv("BANKWISE_TOP_K", "4"))
 MIN_SCORE = float(os.getenv("BANKWISE_MIN_SCORE", "0.50"))
 
 # ----------------------------------------------------------------- LLM
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")        # anthropic | openai | gemini
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")           # gemini | openai | anthropic
 LLM_MODEL = os.getenv("LLM_MODEL", "")                       # empty -> provider default below
 DEFAULT_MODELS = {
     "anthropic": "claude-sonnet-5-5",
@@ -42,6 +42,14 @@ LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "900"))
 # For a bank bot a low value such as 0.2 is a good choice if your model accepts it.
 LLM_TEMPERATURE = float(os.environ["LLM_TEMPERATURE"]) if os.getenv("LLM_TEMPERATURE") else None
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "30"))
+
+# ----------------------------------------------------------------- REST API
+# Browser origins allowed to call the API (the React front end). Comma separated, or * for any.
+# 5173 = Vite, 3000 = Create React App / Next.js. localhost and 127.0.0.1 are different origins.
+CORS_ORIGINS = [o.strip() for o in os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if o.strip()]
 
 # ----------------------------------------------------------------- agent limits
 MAX_TOOL_STEPS = 5            # max LLM<->tool round trips per user message (prevents loops)

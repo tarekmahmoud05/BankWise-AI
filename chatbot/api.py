@@ -1,16 +1,20 @@
 """FastAPI backend.   Run from the project root:   uvicorn chatbot.api:app --reload
 
-POST /chat   {"session_id": "abc", "message": "..."}  ->  reply + sources + diagnostics
+POST /chat   {"session_id": "abc", "message": "..."}  ->  reply + answer + sources + suggestions + disclaimers + diagnostics
 POST /reset  {"session_id": "abc"}
 GET  /health
+GET  /        redirects to /docs (interactive API docs)
 The agent (LLM client + embedding model + Chroma) is built ONCE at startup, not per request.
 """
 from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
+from . import config
 from .agent import BankWiseAgent
 
 
@@ -32,6 +36,8 @@ class ChatOut(BaseModel):
     tools_used: list
     latency_ms: int
     suggestions: list = []
+    disclaimers: list = []        # bank disclaimer(s) for eligibility results; also inside `reply`
+
 
 def create_app(agent: Optional[BankWiseAgent] = None) -> FastAPI:
     @asynccontextmanager
@@ -44,6 +50,14 @@ def create_app(agent: Optional[BankWiseAgent] = None) -> FastAPI:
         yield
 
     app = FastAPI(title="BankWise AI", lifespan=lifespan)
+    # lets the browser front end (a different origin, e.g. localhost:5173) call this API
+    app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS,
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+
+    @app.get("/", include_in_schema=False)
+    def root():
+        # opening the bare address (http://127.0.0.1:8000) shows the interactive API docs, not "Not Found"
+        return RedirectResponse(url="/docs")
 
     @app.get("/health")
     def health():
@@ -55,7 +69,7 @@ def create_app(agent: Optional[BankWiseAgent] = None) -> FastAPI:
         r = app.state.agent.chat(body.session_id, body.message)
         return ChatOut(reply=r.text, answer=r.answer, sources=r.sources, abstained=r.abstained,
                        reason=r.reason, tools_used=r.tools_used, latency_ms=r.latency_ms,
-                       suggestions=r.suggestions)
+                       suggestions=r.suggestions, disclaimers=r.disclaimers)
 
     @app.post("/reset")
     def reset(body: ResetIn):

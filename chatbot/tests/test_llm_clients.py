@@ -44,7 +44,7 @@ def test_openai_format_has_one_tool_message_per_call_and_json_string_arguments()
 
 # ------------------------------------------------------------ Anthropic SDK over a mock server
 def _anthropic_client(handler):
-    import anthropic
+    anthropic = pytest.importorskip("anthropic")      # optional SDK: skip the test if it is not installed
     return anthropic.Anthropic(api_key="test", base_url="https://mock.test",
                                http_client=_anthropic_http.Client(transport=_anthropic_http.MockTransport(handler)))
 
@@ -97,7 +97,7 @@ def test_full_agent_through_the_real_anthropic_sdk():
 
 # ------------------------------------------------------------ OpenAI-compatible SDK over a mock server
 def _openai_client(handler):
-    from openai import OpenAI
+    OpenAI = pytest.importorskip("openai").OpenAI       # needed for Gemini and OpenAI
     return OpenAI(api_key="test", base_url="https://mock.test/v1",
                   http_client=httpx.Client(transport=httpx.MockTransport(handler)))
 
@@ -144,10 +144,16 @@ def test_factory_gives_clear_errors(monkeypatch):
         make_llm("nope")
 
 
-def test_factory_builds_each_provider(monkeypatch):
-    for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
-        monkeypatch.setenv(k, "k")
+def test_factory_builds_anthropic(monkeypatch):
+    pytest.importorskip("anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     assert isinstance(make_llm("anthropic"), AnthropicLLM)
+
+
+def test_factory_builds_openai_and_gemini(monkeypatch):
+    pytest.importorskip("openai")
+    for k in ("OPENAI_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(k, "k")
     assert isinstance(make_llm("openai"), OpenAICompatLLM)
     g = make_llm("gemini")
     assert isinstance(g, OpenAICompatLLM) and "generativelanguage.googleapis.com" in str(g.client.base_url)

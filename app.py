@@ -85,7 +85,6 @@ if "messages" not in st.session_state:
 # ------------------------------------------------------------------ sidebar
 with st.sidebar:
     st.header("BankWise AI")
-    st.caption(f"provider: {config.LLM_PROVIDER}  \nmodel: {config.LLM_MODEL or config.DEFAULT_MODELS.get(config.LLM_PROVIDER, '')}")
     debug = st.toggle("إظهار تفاصيل الـ debug", value=True)
     if st.button("محادثة جديدة", use_container_width=True):
         try:
