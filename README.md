@@ -42,14 +42,14 @@ It answers questions about the bank's products from a curated knowledge base and
 - **Arabic and English.** It replies in the language the customer writes in.
 - **Source footer on every answer.** Sources are built by the code from chunk metadata (document and date), never
   typed by the LLM.
-- **Two ways to use it:** a terminal chat and a REST API for a real front end.
+- **Three ways to use it:** a terminal chat, a React web chat (`frontend/`), and the REST API behind it.
 - **Pluggable LLM:** Anthropic Claude, Google Gemini, or OpenAI, selected with one environment variable.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    U[Customer] --> UI[CLI / REST API]
+    U[Customer] --> UI[CLI / React web UI / REST API]
     UI --> A[Agent<br/>memory + tool loop + guards]
     A <--> L[LLM<br/>Claude / Gemini / OpenAI]
     A --> T1[search_faq]
@@ -98,6 +98,7 @@ cannot break them:
 | LLM providers | Anthropic Claude, Google Gemini (through its OpenAI-compatible endpoint), OpenAI |
 | Rules and calculator | Plain Python driven by JSON rule files (no `eval`) |
 | Backend | FastAPI + Uvicorn |
+| Front end | React 18 + Vite, Tailwind CSS, `react-markdown` (JavaScript, no TypeScript) |
 | Testing | pytest |
 
 ## Repository structure
@@ -130,6 +131,7 @@ Run all commands from the repository root (the folder that contains `requirement
 │   ├── search_chunks.py       #   semantic search
 │   ├── eval_retrieval.py      #   hit@k / MRR evaluation
 │   └── chroma_db/             #   the prebuilt index (240 chunks)
+├── frontend/                  # React web chat (Vite + Tailwind), see frontend/README.md
 ├── chunking/                  # FAQ JSON -> chunks (prepare_chunks.py, chunks_ar.json, chunks_en.json)
 ├── data/                      # source FAQ files and loan-rate sync script (api_data/)
 ├── instructions/              # notes on how to improve retrieval
@@ -139,7 +141,7 @@ Run all commands from the repository root (the folder that contains `requirement
 ## Getting started
 
 **Prerequisites:** Python 3.10 or newer, Git, an API key for one LLM provider, and about 2 GB of free disk space
-(the embedding model is downloaded on first run).
+(the embedding model is downloaded on first run). Node.js 18 or newer is needed only to run the React front end.
 
 ```bash
 # 1. Clone
@@ -202,7 +204,7 @@ Arabic, so when the customer is chatting in English the agent translates the sug
 (cached per question; if the translation fails, the suggestions are simply hidden). The same list is returned in
 the `suggestions` field of `POST /chat`.
 
-### REST API (for the real front end)
+### REST API (used by the React front end)
 
 ```bash
 uvicorn chatbot.api:app --reload
@@ -242,6 +244,33 @@ curl -X POST http://localhost:8000/chat \
 A browser front end on another address (for example Vite on port 5173) is allowed through CORS. The allowed
 addresses are set with `CORS_ORIGINS` (see Configuration).
 
+### Web chat (React)
+
+The React chat lives in `frontend/` and talks to the REST API above, so start the API first.
+
+```bash
+# terminal 1 (repository root): the API
+uvicorn chatbot.api:app --reload
+
+# terminal 2: the web chat
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. The UI is in English, with a welcome screen of ready questions, rendered
+(Markdown) answers, a collapsible sources list, the bank disclaimer in its own box (from the `disclaimers`
+field), clickable suggested questions and a **New chat** button (calls `POST /reset`). Arabic and English
+answers are both displayed with the correct text direction.
+
+The API address comes from `VITE_API_URL` in `frontend/.env` (default `http://localhost:8000`; copy
+`frontend/.env.example`). More details are in `frontend/README.md`.
+
+**Deploying the front end (for example on Vercel):** the Python backend is too heavy for Vercel (embedding
+model and vector index), so host it elsewhere first and note its HTTPS address. Then on Vercel set the project's
+Root Directory to `frontend` and add `VITE_API_URL=<your backend address>` (it is read at build time, so redeploy
+after changing it). Finally add the Vercel address to `CORS_ORIGINS` on the backend.
+
 ### Live smoke test
 
 ```bash
@@ -270,6 +299,7 @@ Everything is configured through environment variables (usually in `.env`). Defa
 | `BANKWISE_MIN_SCORE` | `0.50` | Minimum cosine similarity. Below it the assistant says it does not know |
 | `BANKWISE_CHROMA_DIR` | `embedding/chroma_db` | Location of the vector index |
 | `BANKWISE_COLLECTION` | `bm_faq` | Chroma collection name |
+| `VITE_API_URL` | `http://localhost:8000` | Set in `frontend/.env`, not in the backend `.env`. The address of the REST API that the React front end calls |
 
 Fixed limits in `config.py`: 5 tool steps per message, 1000 characters per user message, 12 messages of history.
 `BANKWISE_MIN_SCORE` is a starting value, and `embedding/eval_retrieval.py` is the tool for evaluating it on real
@@ -346,6 +376,8 @@ The unit tests use fake LLMs and fake retrieval, so they run in seconds and cost
 | `ModuleNotFoundError: No module named 'openai'` | Gemini and OpenAI are both called through the `openai` package, which is in `requirements.txt`. Run `python -m pip install -r requirements.txt` again. |
 | `ModuleNotFoundError: No module named 'anthropic'` | Only needed for `LLM_PROVIDER=anthropic`. Install it with `python -m pip install anthropic`. |
 | The browser blocks requests to the API (CORS error) | Add the front end's address to `CORS_ORIGINS` in `.env`, for example `CORS_ORIGINS=http://localhost:5173`. |
+| The web chat shows "Cannot reach the BankWise server" | The API is not running or `VITE_API_URL` points to the wrong address. Start it with `uvicorn chatbot.api:app --reload` and check `http://localhost:8000/health`. After changing `frontend/.env`, restart `npm run dev`. |
+| `npm run dev` fails or `vite` is not found | Run `npm install` inside `frontend/` first, and use Node.js 18 or newer. |
 | First start is very slow | The `BAAI/bge-m3` embedding model (about 2 GB) is being downloaded. It is cached for later runs. |
 
 ## Known limitations
@@ -354,6 +386,7 @@ The unit tests use fake LLMs and fake retrieval, so they run in seconds and cost
   multilingual embedding model. `instructions/instructions.txt` lists options for improving retrieval
   (indexing both languages, hybrid search, a reranker).
 - **No authentication or rate limiting** on the REST API yet.
+- **The web chat keeps the conversation in the page only.** Refreshing the browser starts a new conversation.
 - **Sessions are in memory,** so they are lost on restart and are not shared between processes.
 - **The knowledge base is a snapshot.** Many entries have an estimated access date and some may be outdated.
   Rates and fees should always be confirmed with the bank.
