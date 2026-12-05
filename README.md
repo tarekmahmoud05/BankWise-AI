@@ -8,6 +8,7 @@ It answers questions about the bank's products from a curated knowledge base and
 > endorsed by, or approved by Banque Misr. The knowledge base was compiled from public information and may be
 > out of date. Nothing the assistant says is financial advice or a loan approval.
 
+> **Live Demo:** You can try it here: [bank-wise-ai.vercel.app](https://bank-wise-ai.vercel.app)
 ---
 
 ## Table of contents
